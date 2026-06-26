@@ -1,155 +1,154 @@
-# Bug Bounty AI
+# 🛡️ Bounty-AI
 
-Autonomous reconnaissance & vulnerability triage for **authorized** bug bounty
-programs, built on [Hermes Agent](https://github.com/nousresearch/hermes-agent)
-(Nous Research) and the ProjectDiscovery toolchain. The agent maps your in-scope
-attack surface, runs nuclei, drafts findings for your review, and can run on a
-schedule — driving everything from Telegram.
+**Autonomous reconnaissance & vulnerability triage for _authorized_ bug bounty programs.**
 
-> ⚠️ **Authorized use only.** This tool is for security testing of assets you are
+Bounty-AI packages [Hermes Agent](https://github.com/nousresearch/hermes-agent)
+(Nous Research) with the ProjectDiscovery toolchain inside one hardened Docker
+container. You drive it from **Telegram**; it runs on a **schedule** (native
+cron), maps your in-scope attack surface, scans it, validates findings, and
+drafts reports — while a **hard scope guard** keeps it inside the assets you are
+allowed to test.
+
+> ⚠️ **Authorized use only.** Use this exclusively against assets you are
 > explicitly permitted to test (e.g. a bug bounty program you are enrolled in on
-> YesWeHack / HackerOne / Bugcrowd, within its stated scope, respecting its rules).
-> Scanning systems without authorization is illegal. You are responsible for
-> staying in scope — `scope.yaml` + `scope-guard.py` help enforce it, but the
-> legal responsibility is yours.
+> YesWeHack / HackerOne / Bugcrowd, within its stated scope and rules). Scanning
+> systems without authorization is illegal — you are responsible for staying in
+> scope.
 
-## How it works
+---
+
+## ✨ Features
+
+- **One-command deploy** — `docker compose up -d`. Hermes + `subfinder`, `httpx`,
+  `dnsx`, `katana`, `nuclei`, `ffuf`, `sqlmap` baked in.
+- **Telegram-native** — chat with the agent; it answers, runs skills, sends reports.
+- **24/7 cron** — *"every night at 2am, recon then scan, summarize at 8am."*
+- **Hard scope guard** — every active command is filtered through `scope-guard.py`
+  (fail-closed). The model *cannot* go out of scope, even if it tries.
+- **Paste-a-scope** — drop a program's scope sheet in chat; the `set-scope` skill
+  parses, validates and installs it.
+- **Headless browser** — the `@playwright/mcp` MCP lets the agent navigate
+  JS-heavy apps, read the DOM, screenshot, and validate findings.
+- **Any LLM** — Anthropic, OpenAI, Gemini, OpenRouter, DeepSeek, local vLLM/Ollama…
+  set one key in `.env`.
+- **Self-improving** — Hermes persists skills + FTS5 memory across runs.
+
+## 🧠 How it works
 
 ```
-Telegram  ──►  Hermes gateway  ──►  skills (recon / scan / validate)
-                   │  (cron, 60s tick)        │
-                   │                          ▼
-              state.db (FTS5)        vetted pipelines (recon.sh / scan.sh)
-                                              │
-                                              ▼
-                                   scope-guard.py  ◄── config/scope.yaml
-                                              │  (drops every out-of-scope host)
-                                              ▼
-                            subfinder · dnsx · httpx · katana · nuclei
+        Telegram ⇄ Hermes gateway ⇄ skills ──────────────┐
+                       │ (cron, 60s)        │            │
+                  state.db (FTS5)    set-scope skill   playwright MCP
+                                            │          (headless browser)
+                                            ▼
+                                    /opt/data/scope.yaml
+                                            ▲
+                                            │ enforced by
+  recon / scan / blackbox skills ─► recon.sh / scan.sh ─► scope-guard.py (fail-closed)
+                                            │
+                                            ▼
+                     subfinder · dnsx · httpx · katana · nuclei · ffuf
 ```
 
-The agent never calls the offensive tools directly — it calls vetted pipeline
-scripts, and **every** candidate host is filtered through `scope-guard.py` first.
-Even if the model "decides" to go out of scope, the wrapper refuses (fail-closed).
+The agent never calls the offensive tools freely — it calls vetted pipeline
+scripts, and every candidate host passes `scope-guard.py` first.
 
-## Quick start
+## 🚀 Quick start
 
 ```bash
-git clone <your-repo-url> bounty_ai && cd bounty_ai
+git clone https://github.com/0x53786f6e616b7261/Bounty-AI.git bounty_ai
+cd bounty_ai
 
-cp .env.example .env                              # fill: model (OpenAI-compatible) + Telegram token
-cp config/scope.example.yaml config/scope.yaml    # fill your AUTHORIZED program scope
-
-docker compose build
-docker compose up -d
+cp .env.example .env          # fill: your LLM key + Telegram bot token
+docker compose up -d          # builds the image on first run
 ```
 
-Then message your Telegram bot: say hello, then e.g. *"Run the recon skill."*
+Then on Telegram: say hi to your bot, paste your program scope (*"set the
+scope"*), and run `blackbox-web-bounty` on an in-scope domain.
 
-### Scheduling (cron, natural language)
+## ⚙️ Configuration
 
-In Telegram: *"Every night at 02:00, run the recon skill. If new live hosts
-appear, run the scan skill. Send me a summary at 08:00."* Hermes persists the job
-and its gateway ticks the scheduler every 60 seconds.
+### LLM provider
+Set the active model in `.env` and fill the matching key:
+```
+HERMES_MODEL_PROVIDER=anthropic
+HERMES_MODEL=claude-sonnet-4-6
+ANTHROPIC_API_KEY=sk-ant-...
+```
+`.env.example` lists keys for all major providers (Anthropic, OpenAI, Gemini,
+OpenRouter, DeepSeek, xAI, Mistral, Groq, NVIDIA, Cohere, …) and local models
+(vLLM/Ollama via `HERMES_MODEL_PROVIDER=custom` + `HERMES_MODEL_BASE_URL`).
 
-### Reading findings
-
-Recon/scan output lives in the `bounty-data` volume at `/opt/data/loot/<program>/`:
-
-```bash
-docker compose exec bounty-hermes ls /opt/data/loot
-docker compose exec bounty-hermes cat /opt/data/loot/<program>/nuclei.jsonl
+### Telegram
+Create a bot with [@BotFather](https://t.me/BotFather), then in `.env`:
+```
+TELEGRAM_BOT_TOKEN=...
+TELEGRAM_ALLOWED_USERS=<your numeric id>   # lock the bot to you
+TELEGRAM_HOME_CHANNEL=<chat id for cron reports>
 ```
 
-## Configuration
+### Scope (the safety core)
+The live scope is `/opt/data/scope.yaml`, enforced by `scope-guard.py`. Set it
+two ways:
+- **Paste to the bot** — send your program's in-scope / out-of-scope list; the
+  `set-scope` skill parses → shows it → validates (rejects bare-TLD wildcards,
+  forces no-DoS) → installs.
+- **Hand-edit** — copy `config/scope.example.yaml` → `config/scope.yaml`; it is
+  seeded on first boot.
 
-| File | Purpose | Committed? |
-|------|---------|------------|
-| `.env` | Secrets: model API key, Telegram token | ❌ (`.env.example` is) |
-| `config/scope.yaml` | **Source of truth** for in/out-of-scope + limits | ❌ (`scope.example.yaml` is) |
-| `config/config.yaml` | Hermes config (model block, skills dir, gateway) | ✅ (no secrets) |
-| `skills/*/SKILL.md` | recon / scan / validate procedures | ✅ |
-| `scripts/*` | scope-guard + vetted pipelines | ✅ |
+## 🧩 Skills
 
-### Setting the scope (paste it to the bot)
+| Skill | What it does |
+|-------|--------------|
+| `set-scope` | Turn a pasted program sheet into the active, validated scope |
+| `recon` | `subfinder → dnsx → httpx → katana`, scope-filtered, into the loot dir |
+| `scan` | `nuclei` over in-scope live hosts, at the program's rate limit |
+| `validate` | Reproduce a finding with a safe PoC; draft a report; **wait for approval** |
+| `blackbox-web-bounty` | End-to-end recon → scan → validate orchestrator for one target |
 
-The live scope lives in the `bounty-data` volume at `/opt/data/scope.yaml` and is
-enforced by `scope-guard.py`. Two ways to set it:
+Invoke in chat: *"Run the recon skill"* · *"Lance blackbox-web-bounty sur api.example.com"*.
 
-- **Paste it to the bot** (easiest): send your program's scope sheet (in-scope /
-  out-of-scope assets + rules) in chat and ask to set the scope. The `set-scope`
-  skill parses it, shows it back for confirmation, validates it (rejecting unsafe
-  patterns like bare-TLD wildcards, forcing `dos_forbidden`), then installs it.
-- **Hand-edit** (advanced): create `config/scope.yaml` from `scope.example.yaml`;
-  it is seeded into the volume on first boot.
+## 🌐 Web browsing (Playwright MCP)
+Hermes drives a headless chromium via `@playwright/mcp` (config
+`mcp_servers.playwright`). Reload MCP servers without a restart with `/reload-mcp`.
+The browser is general-purpose and **not** hard-scoped — keep it on in-scope URLs
+when validating a finding.
 
-### Model (any OpenAI-compatible provider)
+## 🗓️ Automation (cron)
+In chat: *"Every night at 02:00 run recon on the scope; if new live hosts appear,
+scan them; send me a summary at 08:00."* Hermes persists the job and its gateway
+ticks the scheduler every 60 seconds.
 
-Set in `.env` — works for OpenAI, DeepSeek, OpenRouter, or a local vLLM/Ollama
-endpoint:
+## 🔒 Isolation & safety
+- Bridge network (cannot reach the host's `localhost` services); **no published
+  ports** (Telegram is outbound long-poll).
+- Resource caps (`mem_limit`, `cpus`, `pids_limit`, `shm_size`), non-root
+  (uid 10001), `no-new-privileges`.
+- `restart: "no"` — never auto-starts on a shared host.
+- Findings persist in the `bounty-data` volume at `/opt/data/loot/<program>/`
+  (read with `docker compose exec bounty-hermes ls /opt/data/loot`).
 
-```
-HERMES_MODEL_PROVIDER=custom
-HERMES_MODEL=your-model
-HERMES_MODEL_BASE_URL=https://api.provider.com/v1
-OPENAI_API_KEY=...
-OPENAI_BASE_URL=https://api.provider.com/v1
-```
+> For live hunting, deploy on a **dedicated VPS** (not a box you care about, and
+> not your home IP) — active scanning can blacklist the IP and may breach a
+> host's ToS.
 
-### Web browsing (Playwright MCP)
-
-Hermes can drive a real headless browser via the bundled `@playwright/mcp` MCP
-server (configured in `config/config.yaml` under `mcp_servers.playwright`): open
-pages, click, read the DOM, screenshot — useful for JS-heavy apps and manual PoC
-validation. Chromium + its system libraries are baked into the image.
-
-> Scope note: the browser is a general navigation tool and is **not** hard-scoped
-> like the recon/scan pipelines. When using it to validate a finding, only point
-> it at in-scope URLs (check with `scope-guard.py`). Changing the browser setup
-> requires an image rebuild.
-
-## Isolation & safety
-
-This container is built to coexist with unrelated services on the same host
-without touching them:
-
-- **Bridge network** — it cannot reach the host's `localhost` services.
-- **No published ports** — Telegram is outbound (long-poll).
-- **Resource caps** — `mem_limit`, `cpus`, `pids_limit` so it can't starve neighbors.
-- **`restart: "no"`** — never auto-starts on reboot (flip to `unless-stopped` on a
-  dedicated box).
-- **Non-root**, `no-new-privileges`.
-
-> For real/active hunting, deploy on a **dedicated VPS**, not a shared box —
-> active scanning can get the host IP blacklisted and may violate a provider's ToS.
-
-## Repo layout
+## 📁 Repo layout
 
 ```
 bounty_ai/
-├── Dockerfile            # Hermes + recon/scan toolchain
-├── docker-compose.yml    # isolated service definition
-├── .env.example
+├── Dockerfile            # Hermes + recon/scan toolchain + chromium
+├── docker-compose.yml    # isolated, resource-capped service
+├── .env.example          # model keys (all major providers) + Telegram
 ├── config/
-│   ├── config.yaml
+│   ├── config.yaml       # Hermes config (model, skills, gateway, MCP)
 │   └── scope.example.yaml
 ├── scripts/
-│   ├── scope-guard.py    # the only authority on scope (fail-closed)
-│   ├── recon.sh
-│   ├── scan.sh
-│   └── entrypoint.sh
+│   ├── scope-guard.py    # reads/enforces scope (fail-closed)
+│   ├── scope-set.py      # validates + installs scope from pasted text
+│   ├── recon.sh · scan.sh · entrypoint.sh
 └── skills/
-    ├── blackbox-web-bounty/SKILL.md  # end-to-end recon→scan→validate orchestrator
-    ├── recon/SKILL.md
-    ├── scan/SKILL.md
-    └── validate/SKILL.md
+    └── set-scope · recon · scan · validate · blackbox-web-bounty
 ```
 
-## Status
-
-First-build validation pending on the build host. If the Hermes installer rejects
-the `--skip-browser` flag, remove it in the `Dockerfile` (noted inline).
-
-## License
-
-MIT — see [LICENSE](LICENSE).
+## 📜 License
+MIT — see [LICENSE](LICENSE). Use responsibly, and only where you are authorized.
