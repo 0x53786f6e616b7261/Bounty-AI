@@ -1,0 +1,24 @@
+# Scope schema reference. The LIVE scope is /opt/data/scope.yaml (in the volume),
+# set either by the `set-scope` skill (paste your program sheet to the bot) or by
+# hand-editing config/scope.yaml (seeded into the volume on first boot).
+# `scope.yaml` is gitignored; this template is not. out_of_scope always wins.
+
+program: "example-program"
+platform: "yeswehack"
+
+# Hosts/domains explicitly IN scope. Supports exact and wildcard (*.example.com).
+in_scope:
+  - "*.example.com"
+  - "api.example.com"
+
+# Explicit exclusions — these ALWAYS win over in_scope.
+out_of_scope:
+  - "admin.example.com"
+  - "*.internal.example.com"
+
+# Safety limits applied to active scanning.
+limits:
+  rate_limit: 50              # max requests/sec (nuclei -rate-limit)
+  max_concurrency: 25
+  forbidden_methods: ["DELETE", "PUT"]   # never send state-changing verbs
+  dos_forbidden: true         # no DoS / load testing, ever

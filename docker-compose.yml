@@ -1,0 +1,33 @@
+# Bug Bounty AI — isolated from any other service on the host.
+#  - bridge network: cannot reach host localhost services (e.g. trading bots)
+#  - no published ports: Telegram works outbound via long-poll
+#  - resource caps: can never starve co-located services
+#  - restart:"no": never auto-starts on a shared / build host
+
+services:
+  bounty-hermes:
+    build: .
+    image: bounty-ai:latest
+    container_name: bounty-hermes
+    env_file: .env
+    restart: "no"                 # switch to "unless-stopped" on a dedicated box
+    networks:
+      - bounty-net
+    volumes:
+      - bounty-data:/opt/data            # Hermes state (config, state.db, cron, memory, loot) — named volume
+      - ./config:/opt/bounty/config:ro   # config.yaml + scope.yaml (read-only)
+      - ./skills:/opt/bounty/skills:ro   # SKILL.md files (read-only)
+      - ./scripts:/opt/bounty/scripts:ro # scope-guard + vetted pipelines (read-only)
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  bounty-net:
+    driver: bridge
+    # internal: true  # uncomment to forbid ALL egress (also blocks targets/LLM/Telegram)
+
+volumes:
+  bounty-data:        # Docker-managed; survives rebuilds, owned by the container user (no host perm issues)

@@ -1,0 +1,26 @@
+# Hermes Agent config for Bug Bounty AI.
+# No secrets here — they come from .env. entrypoint.sh applies the model.*
+# values from the environment at startup. This file is seeded into the
+# persisted volume (~/.hermes/config.yaml) on first run.
+
+model:
+  provider: custom        # overridden at startup by HERMES_MODEL_PROVIDER
+  default: ""             # overridden by HERMES_MODEL
+  base_url: ""            # overridden by HERMES_MODEL_BASE_URL
+  context_length: 200000
+
+# Skills shipped with this repo are auto-scanned by Hermes.
+skills:
+  external_dirs:
+    - /opt/bounty/skills
+
+# Persistent FTS5 memory across sessions (state.db lives in the mounted volume).
+memory:
+  memory_enabled: true
+  user_profile_enabled: true
+
+# Messaging gateway — Telegram only by default.
+gateway:
+  platforms:
+    telegram:
+      enabled: true
