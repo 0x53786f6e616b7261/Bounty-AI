@@ -24,3 +24,11 @@ gateway:
   platforms:
     telegram:
       enabled: true
+
+# MCP servers. Playwright gives Hermes a real headless browser (navigate, click,
+# read DOM, screenshot) for JS-heavy apps and manual PoC validation.
+# After editing, run /reload-mcp in chat — no restart needed.
+mcp_servers:
+  playwright:
+    command: "npx"
+    args: ["-y", "@playwright/mcp@latest", "--headless", "--browser", "chromium", "--no-sandbox"]

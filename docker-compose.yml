@@ -18,9 +18,10 @@ services:
       - ./config:/opt/bounty/config:ro   # config.yaml + scope.yaml (read-only)
       - ./skills:/opt/bounty/skills:ro   # SKILL.md files (read-only)
       - ./scripts:/opt/bounty/scripts:ro # scope-guard + vetted pipelines (read-only)
-    mem_limit: 1g
+    mem_limit: 2g
     cpus: 1.0
     pids_limit: 512
+    shm_size: 1gb            # chromium (playwright MCP) needs a larger /dev/shm
     security_opt:
       - no-new-privileges:true
 

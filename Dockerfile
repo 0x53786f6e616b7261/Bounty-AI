@@ -23,6 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ripgrep ffmpeg \
       sqlmap \
       golang-go \
+      nodejs npm \
       iputils-ping dnsutils \
     && rm -rf /var/lib/apt/lists/*
 
@@ -34,6 +35,16 @@ RUN GOBIN=/usr/local/bin go install github.com/projectdiscovery/subfinder/v2/cmd
     GOBIN=/usr/local/bin go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest && \
     GOBIN=/usr/local/bin go install github.com/ffuf/ffuf/v2@latest && \
     rm -rf /root/go /root/.cache
+
+# --- Playwright MCP browser (chromium + system libs) ---
+# Browsing is provided to Hermes via the @playwright/mcp MCP server (see
+# config.yaml). Install the browser + its apt deps as root now so the non-root
+# runtime user can launch chromium without needing apt at run time.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN npm install -g @playwright/mcp@latest playwright@latest \
+    && playwright install --with-deps chromium \
+    && chmod -R a+rX /ms-playwright \
+    && npm cache clean --force
 
 # --- non-root user + writable state dir (separate from code; mounted as a volume) ---
 RUN useradd -m -u ${BOUNTY_UID} -s /bin/bash ${BOUNTY_USER} \

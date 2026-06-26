@@ -96,6 +96,18 @@ OPENAI_API_KEY=...
 OPENAI_BASE_URL=https://api.provider.com/v1
 ```
 
+### Web browsing (Playwright MCP)
+
+Hermes can drive a real headless browser via the bundled `@playwright/mcp` MCP
+server (configured in `config/config.yaml` under `mcp_servers.playwright`): open
+pages, click, read the DOM, screenshot — useful for JS-heavy apps and manual PoC
+validation. Chromium + its system libraries are baked into the image.
+
+> Scope note: the browser is a general navigation tool and is **not** hard-scoped
+> like the recon/scan pipelines. When using it to validate a finding, only point
+> it at in-scope URLs (check with `scope-guard.py`). Changing the browser setup
+> requires an image rebuild.
+
 ## Isolation & safety
 
 This container is built to coexist with unrelated services on the same host
