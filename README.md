@@ -105,6 +105,7 @@ two ways:
 | `scan` | `nuclei` over in-scope live hosts, at the program's rate limit |
 | `validate` | Reproduce a finding with a safe PoC; draft a report; **wait for approval** |
 | `blackbox-web-bounty` | End-to-end recon → scan → validate orchestrator for one target |
+| `yeswehack-report` | Draft a submission-ready YesWeHack report from a validated finding |
 
 Invoke in chat: *"Run the recon skill"* · *"Lance blackbox-web-bounty sur api.example.com"*.
 
@@ -147,7 +148,7 @@ bounty_ai/
 │   ├── scope-set.py      # validates + installs scope from pasted text
 │   ├── recon.sh · scan.sh · entrypoint.sh
 └── skills/
-    └── set-scope · recon · scan · validate · blackbox-web-bounty
+    └── set-scope · recon · scan · validate · blackbox-web-bounty · yeswehack-report
 ```
 
 ## 📜 License
